@@ -1,0 +1,11 @@
+site_name: 我的技术文档
+site_url: https://Juliet977.github.io/my-docs1/
+repo_url: https://github.com/Juliet977/my-docs1
+theme:
+  name: material
+  language: zh
+nav:
+  - 首页: index.md
+  - 关于: about.md
+  - 使用指南: guide.md
+  - API参考: api.md
