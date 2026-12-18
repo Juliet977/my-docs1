@@ -100,7 +100,7 @@ npm install --ignore-scripts
 
 这条命令会在根目录解析 `package.json` 和 `package-lock.json`，下载依赖并建立 `node_modules`，同时链接 monorepo 中的本地工作区包。因为命令中使用了根目录而不是 `-g`，安装的是当前项目自己的依赖，不会把本地 Pi 覆盖安装成全局命令。`--ignore-scripts` 用于跳过安装阶段的生命周期脚本，避免在安装依赖时自动运行 `postinstall`、`prepare` 等脚本。
 
-本次安装实际输出为：
+第一次执行时实际输出为：
 
 ```text
 added 333 packages in 1m
@@ -109,7 +109,7 @@ added 333 packages in 1m
   run `npm fund` for details
 ```
 
-安装退出码为 `0`，`node_modules` 已创建；安装前后 `git status --short` 都没有输出，说明锁文件没有被改动。过程中有两条 `deprecated` 警告：
+安装退出码为 `0`，`node_modules` 已创建；安装前后 `git status --short` 都没有输出，说明锁文件没有被改动。为了取得原始终端截图，安装完成后再次执行同一条命令，画面显示 `changed 2 packages in 2s`，退出码仍为 `0`。第一次安装过程中有两条 `deprecated` 警告：
 
 - `node-domexception@1.0.0`：提示改用平台自带的 `DOMException`
 - `prebuild-install@7.1.3`：提示该包已不再维护
@@ -169,7 +169,7 @@ Built packages\coding-agent\dist\bundle (84 files, 9.3 MiB)
 
 本次 `build:offline` 退出码为 `0`。这里需要如实记录：普通 `npm run build` 的联网模型目录刷新在本机网络下没有完成，实际完成这次本地编译的是同版本官方发布数据校验通过后的 `npm run build:offline`。
 
-![同版本发布包补齐模型数据并校验成功](images/09-build-workaround.png)
+![同版本发布包与模型数据校验的原始终端输出](images/09-build-workaround.png)
 
 ### 3. 检查构建产物并运行
 
@@ -220,9 +220,9 @@ node .\packages\coding-agent\dist\bundle\cli.js --version
 
 > 请用一句话说明源码和编译产物的区别。只回答问题，不修改文件。
 
-实际收到的模型回复是：
+本次截图会话中实际收到的模型回复是：
 
-> 源码是开发者编写和维护的、人类可读的文本；编译产物是源码经过编译器/构建工具处理后生成的、机器可直接执行或使用的文件（如二进制、`dist/`、`*.js` 等），它由源码派生，通常不直接手写维护。
+> 源码是人类可读、可编辑的文本形式程序；编译产物是由编译器或构建工具从源码生成、供机器直接执行（如二进制、字节码、打包后的 JS 等）的文件。
 
 对话过程中没有执行修改文件的工具，也没有提交任何 API Key、`auth.json` 或授权回调地址。
 
