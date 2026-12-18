@@ -51,7 +51,7 @@ https://github.com/wzryqidong666/pi-hunnu-2026
 
 仓库位于 `wzryqidong666` Organization 下，GitHub 页面显示它 fork 自课程仓库 `hunnuOpenSourceSoftware2026/pi-hunnu-2026`，默认页面中的当前分支为 `main`。
 
-![小组 Organization 代码仓库页面](./images/organization-repository.png)
+![小组 Organization 代码仓库页面](https://raw.githubusercontent.com/Juliet977/my-docs1/main/pi-practice/report/practice-02/images/organization-repository.png)
 
 ### 3.2 本人 clone 后的仓库信息
 
@@ -63,13 +63,13 @@ https://github.com/wzryqidong666/pi-hunnu-2026.git
 
 在 PowerShell 中获取并检查源码后，`origin` 的 fetch 和 push 地址都指向该仓库，当前处于 `main` 分支，完整提交编号为 `c3cc91632d0a1950fb122605b190233f2aa0006e`，工作区没有未提交修改。
 
-![本人 clone 后的仓库信息截图](./images/local-repository-info.png)
+![本人 clone 后的仓库信息截图](https://raw.githubusercontent.com/Juliet977/my-docs1/main/pi-practice/report/practice-02/images/local-repository-info.png)
 
 ### 3.3 本地源码目录
 
 下图为本地仓库根目录和 `packages` 子目录的实际命令输出。根目录中有 `packages`、`apps`、`scripts` 等目录；`packages` 下除本次构建链涉及的 11 个模块外，还存在 `evals` 目录。
 
-![本地源码目录截图](./images/project-structure.png)
+![本地源码目录截图](https://raw.githubusercontent.com/Juliet977/my-docs1/main/pi-practice/report/practice-02/images/project-structure.png)
 
 ## 四、项目结构与构建顺序
 
@@ -115,7 +115,7 @@ tsc -p tsconfig.build.json
 
 下图按职责把模块分为应用模块、业务支撑模块、中间基础设施与能力模块、底层通用基础模块。职责分层只是为了便于阅读，不等同于严格的构建顺序。
 
-![pi-hunnu-2026 模块依赖关系图](./diagrams/module-dependencies.png)
+![pi-hunnu-2026 模块依赖关系图](https://raw.githubusercontent.com/Juliet977/my-docs1/main/pi-practice/report/practice-02/diagrams/module-dependencies.png)
 
 箭头统一采用“使用方 → 被依赖方”，并且只画 `dependencies` 中声明的直接内部运行依赖。图中没有加入 `devDependencies`，也没有把未声明为直接依赖的间接关系额外连成边。例如 `coding-agent` 没有直接连向 `schema` 或 `telemetry`，但它们可以沿着 `coding-agent → agent → ai → telemetry` 等路径间接到达。
 
