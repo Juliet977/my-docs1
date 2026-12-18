@@ -1,5 +1,7 @@
 # 实践课1：Pi Agent 安装与基础使用实验报告
 
+后续报告：[实践课2：组织建仓与源码分析](practice-02/README.md)
+
 ## 基本信息
 - GitHub登录名：Juliet977
 - 实验报告地址：https://github.com/Juliet977/my-docs1/blob/main/pi-practice/report/README.md

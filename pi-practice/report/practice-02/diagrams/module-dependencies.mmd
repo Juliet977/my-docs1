@@ -1,0 +1,49 @@
+flowchart TB
+    subgraph APP["应用模块"]
+        coding-agent
+    end
+
+    subgraph SUPPORT["业务支撑模块"]
+        env
+        durable
+        agent
+    end
+
+    subgraph MIDDLE["中间基础设施与能力模块"]
+        chord
+        tui
+        codemode
+        mcp
+        ai
+    end
+
+    subgraph BASE["底层通用基础模块"]
+        telemetry
+        schema
+    end
+
+    %% 箭头方向统一为：使用方 → 被依赖方
+    %% 仅列出 package.json 的 dependencies 中声明的公司内部直接运行依赖
+    coding-agent --> agent
+    coding-agent --> ai
+    coding-agent --> codemode
+    coding-agent --> mcp
+    coding-agent --> tui
+
+    agent --> ai
+    agent --> schema
+
+    durable --> chord
+    durable --> ai
+    durable --> codemode
+    durable --> schema
+    durable --> telemetry
+
+    env --> chord
+    env --> durable
+
+    chord --> schema
+    chord --> telemetry
+
+    ai --> schema
+    ai --> telemetry
