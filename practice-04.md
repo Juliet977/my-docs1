@@ -61,30 +61,31 @@ const response = await streamFunction(config.model, llmContext, {
 
 ## 二、重新编译并启动编译产物
 
-保存源码后，我按文档先在项目根目录执行了普通 `npm run build`。实际运行时，构建在 `ai` 包的模型目录生成阶段失败：
+保存源码后，我按文档在项目根目录执行普通 `npm run build`。最初直接运行时，Node.js 的 `fetch` 没有继承 Windows 上已经开启的 FlClash 系统代理，在 `models.dev` 模型目录阶段连接超时。排查后，在当前 PowerShell 会话显式设置：
 
-```text
-> @earendil-works/pi-ai@1.5.2 generate-models
-> node catalog/generate.ts --strict
-
-Fetching models.dev catalog...
-Failed to fetch models.dev catalog: fetch failed
-connect timeout
+```powershell
+$env:HTTP_PROXY='http://127.0.0.1:7890'
+$env:HTTPS_PROXY='http://127.0.0.1:7890'
+$env:NODE_USE_ENV_PROXY='1'
 ```
 
-执行 `$LASTEXITCODE` 得到 `1`。原因是当前网络连接 `models.dev` 反复超时，不是新增日志或 TypeScript 代码报错。经确认后，本次采用同版本 `@earendil-works/pi-ai@1.5.2` 的官方模型数据，先执行 `npm run check:model-data` 得到 `Generated model data is valid.`，再执行 `npm run build:offline` 完成真实编译。
+然后重新执行文档要求的普通构建：
 
-离线构建的过程和结束结果如下。最终输出为：
-
-```text
-Built packages\coding-agent\dist\bundle (84 files, 9.3 MiB)
+```powershell
+npm run build
 ```
 
-紧接着执行 `$LASTEXITCODE`，结果为 `0`。
+这次 `telemetry`、`schema`、`chord`、`tui`、`codemode`、`mcp`、`ai`、`durable`、`env`、`agent`、`coding-agent` 全部构建成功，最终输出：
 
-![S3a：npm run build:offline 开始执行](practice-04-images/S3a-build-progress.png)
+```text
+Built packages\coding-agent\dist\bundle (84 files, 9.4 MiB)
+```
 
-![S3b：构建结束、退出码 0](practice-04-images/S3b-build-end.png)
+紧接着执行 `$LASTEXITCODE`，实际输出 `0`，命令返回到项目根目录的 PowerShell 提示符。
+
+![S3a：配置代理后普通 npm run build 的模型目录获取和编译过程](practice-04-images/S3a-build-progress.png)
+
+![S3b：普通 npm run build 完成并返回 $LASTEXITCODE 为 0](practice-04-images/S3b-build-end.png)
 
 编译完成后，直接运行文档指定的编译入口：
 
@@ -228,6 +229,6 @@ flowchart LR
 
 ## 九、实验小结
 
-本次实验先修改 `agent-loop.ts`，在模型请求前和工具结果写入上下文后各加一行日志，然后重新编译并运行 `dist/cli.js`。普通 `npm run build` 受 `models.dev` 网络超时影响没有完成，实际采用经确认的离线方案完成编译。
+本次实验先修改 `agent-loop.ts`，在模型请求前和工具结果写入上下文后各加一行日志，然后重新编译并运行 `dist/cli.js`。最初普通 `npm run build` 因 Node `fetch` 未继承 FlClash 系统代理而直连 `models.dev` 超时；设置 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NODE_USE_ENV_PROXY=1` 后，普通 `npm run build` 完整成功，退出码为 `0`。
 
 会话 A 没有工具调用，只进行一轮模型请求；会话 B 调用一次 `read` 工具，工具结果加入上下文后进行第二轮模型请求。两次运行的实际日志和回复表明：`[P4] Agent 即将请求模型` 对应每一次向模型发起请求，`[P4] 工具结果已加入上下文` 对应工具结果写回上下文的时刻，第二类日志之后的下一轮模型请求会携带刚读取到的文件内容。
