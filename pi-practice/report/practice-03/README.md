@@ -123,9 +123,17 @@ NPM_INSTALL_EXIT_CODE=0
 
 ![S4：npm install 结束输出和退出码](images/05-install-result.png)
 
-关于漏洞审计，我另外执行了 `npm audit`。当前配置的 `registry.npmmirror.com` 返回 `404 Not Found`，并提示安全审计接口 `/-/npm/v1/security/*` 尚未实现。尝试临时改用 npm 官方审计接口时，在当前网络下等待约一分钟仍无响应，已中断。因此本次实验不能写成“发现 0 个漏洞”，也没有执行可能改变依赖版本的 `npm audit fix --force`。
+关于漏洞审计，当前配置的 `registry.npmmirror.com` 不提供 `/-/npm/v1/security/*` 审计接口；让 npm 显式使用本机 FlClash 代理并临时指定 npm 官方 registry 后，真实执行了：
 
-![依赖审计接口不可用时的实际输出](images/06-audit-unavailable.png)
+```powershell
+npm audit --registry=https://registry.npmjs.org
+```
+
+审计实际报告 `8 vulnerabilities (1 moderate, 5 high, 2 critical)`，涉及 `cross-spawn`（critical）、`minimatch`（high）、`semver`（moderate）、`vite`（critical）和 `ws`（high，并包含 `miniflare`、`@cloudflare/vitest-plugin`、`wrangler` 依赖链）。因为没有漏洞时才是 0，本次审计返回 `NPM_AUDIT_EXIT_CODE=1`，这表示发现了漏洞，不是安装或构建失败。
+
+本次没有执行 `npm audit fix` 或 `npm audit fix --force`，因为输出提示部分修复会安装超出当前锁定范围的版本，可能改变课程依赖。这里只如实记录审计结果。
+
+![使用 FlClash 代理访问 npm 官方审计接口后的实际漏洞报告和退出码](images/06-audit-result.png)
 
 ## 五、本地编译与构建产物验证
 
@@ -262,10 +270,10 @@ node .\packages\coding-agent\dist\bundle\cli.js --version
 
 解决时先验证代理端口能返回 `models.dev` 的 `200` 响应，再在当前 PowerShell 会话设置 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NODE_USE_ENV_PROXY=1`，重新执行普通 `npm run build`。这次 11 个子包完整构建成功，退出码为 `0`。排查过程中还验证了同版本官方模型数据和 `npm run build:offline` 可作为备用方案，但最终仍以普通 `npm run build` 的结果满足 S5。最后通过 `Test-Path`、`node ...\dist\bundle\cli.js --version` 和 `.\pi-test.bat --version` 三种方式确认产物与源码入口的版本一致。
 
-第二个问题是当前 npm 镜像不支持 `npm audit` 安全审计接口，而 npm 官方审计接口在当前网络下也无法及时返回。我在报告中保留了实际错误输出，没有把“审计不可用”写成“没有漏洞”。
+第二个问题是当前 npm 镜像不支持 `npm audit` 安全审计接口。在让 npm 显式使用 FlClash 代理并指定 npm 官方 registry 后，审计能够正常返回：实际发现 8 个漏洞，并保留完整报告截图。由于 `npm audit fix --force` 可能跨越锁定范围升级依赖，本次只记录结果，没有自动修复。
 
 ## 八、实验小结
 
 通过本次实验，我确认了项目源码位于 `D:\xu\Pi-Homework\pi-hunnu-2026`，依赖安装在根目录的 `node_modules` 并通过 npm workspaces 链接各子包，根构建脚本按顺序调用 11 个子包的构建命令，最终产物位于 `packages\coding-agent\dist\bundle`。在配置 Node 使用本机 FlClash 代理后，普通 `npm run build` 成功完成，退出码为 `0`。本地源码入口 `.\pi-test.bat` 和构建产物入口 `dist/bundle/cli.js` 都能返回版本 `1.5.2`，本地源码版 Pi 也实际完成了模型对话。
 
-同时，本次实验记录了两个真实问题：Node `fetch` 不会自动读取 Windows 系统代理导致构建直连超时，以及 npm 镜像审计接口不可用。前者通过设置 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NODE_USE_ENV_PROXY=1` 后重新执行普通构建解决；后者保留了真实错误输出，没有把审计不可用写成“0 个漏洞”。这次排查也说明，判断网络问题时需要分别核对浏览器/curl、Node 运行时和具体子包的网络请求路径。
+同时，本次实验记录了两个真实问题：Node `fetch` 不会自动读取 Windows 系统代理导致构建直连超时，以及 npm 镜像不提供审计接口。前者通过设置 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NODE_USE_ENV_PROXY=1` 后重新执行普通构建解决；后者通过显式使用代理和 npm 官方 registry 得到真实审计报告，报告了 8 个漏洞。本次没有自动升级依赖。这次排查也说明，判断网络问题时需要分别核对浏览器/curl、Node 运行时和具体子包的网络请求路径。
