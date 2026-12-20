@@ -100,21 +100,26 @@ npm install --ignore-scripts
 
 这条命令会在根目录解析 `package.json` 和 `package-lock.json`，下载依赖并建立 `node_modules`，同时链接 monorepo 中的本地工作区包。因为命令中使用了根目录而不是 `-g`，安装的是当前项目自己的依赖，不会把本地 Pi 覆盖安装成全局命令。`--ignore-scripts` 用于跳过安装阶段的生命周期脚本，避免在安装依赖时自动运行 `postinstall`、`prepare` 等脚本。
 
-第一次执行时实际输出为：
+在全新的干净检出目录中第一次执行时，实际输出包含以下内容：
 
 ```text
-added 333 packages in 1m
+npm warn deprecated prebuild-install@7.1.3: No longer maintained...
+npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+
+added 333 packages in 32s
 
 57 packages are looking for funding
   run `npm fund` for details
+
+NPM_INSTALL_EXIT_CODE=0
 ```
 
-安装退出码为 `0`，`node_modules` 已创建；安装前后 `git status --short` 都没有输出，说明锁文件没有被改动。为了取得原始终端截图，安装完成后再次执行同一条命令，画面显示 `changed 2 packages in 2s`，退出码仍为 `0`。第一次安装过程中有两条 `deprecated` 警告：
+安装退出码为 `0`，`node_modules` 已创建；安装前后 `git status --short` 都没有输出，说明锁文件没有被改动。截图中两条 `deprecated` 警告分别是：
 
 - `node-domexception@1.0.0`：提示改用平台自带的 `DOMException`
 - `prebuild-install@7.1.3`：提示该包已不再维护
 
-这两条是依赖弃用警告，不是安装失败。输出中还有 npm 新版本提示，但本次不需要升级 npm。
+这两条是依赖弃用警告，不是导致安装失败的错误；随后明确显示 `added 333 packages`、funding 汇总和退出码 `0`。S4 截图来自全新目录的第一次安装，不是安装完成后的重复执行。
 
 ![S4：npm install 结束输出和退出码](images/05-install-result.png)
 
@@ -234,11 +239,13 @@ node .\packages\coding-agent\dist\bundle\cli.js --version
 
 本次截图会话中实际收到的模型回复是：
 
-> 源码是人类可读、可编辑的文本形式程序；编译产物是由编译器或构建工具从源码生成、供机器直接执行（如二进制、字节码、打包后的 JS 等）的文件。
+> 源码是人类可读、可维护的原始代码，而编译产物是经过编译器转换后、由机器直接执行的二进制或优化文件，两者功能对应但后者不可直接编辑。
 
 对话过程中没有执行修改文件的工具，也没有提交任何 API Key、`auth.json` 或授权回调地址。
 
-![S6：.\pi-test.bat 的本地源码版 Pi 界面、提示词和模型回复](images/11-pi-local-session.png)
+本次 S6 截图从同一个 Windows Terminal 缓冲区滚动到顶部后截取，画面同时包含 `PS D:\...> .\pi-test.bat` 启动命令、本地 Pi 的 `v1.5.2` 界面、示例提示词、实际模型回复，以及退出后的会话恢复提示。
+
+![S6：.\pi-test.bat 启动命令、Pi 界面、提示词和模型回复](images/11-pi-local-session.png)
 
 ### 3. 如何确认运行的是本地源码
 
