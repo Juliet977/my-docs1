@@ -145,31 +145,43 @@ Fetching models.dev catalog...
 
 ![首次构建停在 models.dev 模型目录下载阶段](images/08-build-network-problem.png)
 
-### 2. 补齐同版本模型数据并完成构建
+### 2. 配置代理后重新执行普通构建
 
-项目文档说明模型目录数据不是大模型权重，而是构建时使用的模型配置数据；`npm run build` 会刷新这些数据，`npm run build:offline` 会复用已经准备好的数据。当前 npm 镜像可以正常下载同版本 `@earendil-works/pi-ai@1.5.2`，因此我下载了这个版本的发布包，确认其中包含 `dist/providers/data` 和 `.manifest.json`，再把 44 个数据文件补齐到 `packages/ai/src/providers/data`。该目录是构建数据目录，`git status` 仍然干净，没有修改课程源码。
+继续排查后发现，本机 Windows 的系统代理已经开启，地址为 `127.0.0.1:7890`，FlClash 的本地端口也在监听。浏览器和 curl 会使用系统代理，但 Node.js 的 `fetch` 不会自动读取 Windows 的“Internet 选项”代理设置；当前 PowerShell 也没有设置 `HTTP_PROXY`、`HTTPS_PROXY` 或 `NODE_USE_ENV_PROXY`，所以构建脚本仍然直接连接外网并超时。
 
-补齐后执行：
-
-```powershell
-npm run check:model-data
-```
-
-输出 `Generated model data is valid.`。随后执行：
+在当前 PowerShell 会话中显式配置同一个代理，并启用 Node.js 24 的环境变量代理支持：
 
 ```powershell
-npm run build:offline
+$env:HTTP_PROXY='http://127.0.0.1:7890'
+$env:HTTPS_PROXY='http://127.0.0.1:7890'
+$env:NODE_USE_ENV_PROXY='1'
 ```
 
-11 个子包全部重新编译成功，最终输出：
+配置后先验证 Node `fetch` 能返回 `models.dev` 的 `200` 响应，然后重新执行文档规定的普通构建：
+
+```powershell
+npm run build
+```
+
+这一次模型目录生成完整通过，日志中出现：
 
 ```text
-Built packages\coding-agent\dist\bundle (84 files, 9.3 MiB)
+Generated provider catalogs and src/models.generated.ts
+Generated JSON model values under src/providers/data/
 ```
 
-本次 `build:offline` 退出码为 `0`。这里需要如实记录：普通 `npm run build` 的联网模型目录刷新在本机网络下没有完成，实际完成这次本地编译的是同版本官方发布数据校验通过后的 `npm run build:offline`。
+随后全部子包继续构建，最终输出：
 
-![同版本发布包与模型数据校验的原始终端输出](images/09-build-workaround.png)
+```text
+Built packages\coding-agent\dist\bundle (84 files, 9.4 MiB)
+BUILD_EXIT_CODE=0
+```
+
+因此，最终完成 S5 的是普通 `npm run build`，退出码为 `0`。排查过程中还验证过同版本 `@earendil-works/pi-ai@1.5.2` 发布包中的模型数据和 `npm run build:offline` 可以作为离线备用方案，但它不是最终 S5 所用的构建方式。
+
+![S5a：配置代理后普通 npm run build 的模型目录生成和编译过程](images/07a-build-progress.png)
+
+![S5b：普通 npm run build 完成，退出码为 0，入口存在且版本为 1.5.2](images/07b-build-success.png)
 
 ### 3. 检查构建产物并运行
 
@@ -188,7 +200,7 @@ node .\packages\coding-agent\dist\bundle\cli.js --version
 
 `dist` 中保存的是构建生成的文件，以后修改程序应修改 `src` 下的源码，再重新运行构建；直接修改 `dist` 可能在下次构建时被覆盖。
 
-![S5：构建成功、退出码、入口文件和版本号](images/07-build-success.png)
+上述 `Test-Path` 和版本号检查已显示在 S5b 同一张真实终端截图中。
 
 ## 六、启动本地源码版本并完成一次会话
 
@@ -239,14 +251,14 @@ node .\packages\coding-agent\dist\bundle\cli.js --version
 
 ## 七、困难与解决过程总结
 
-本次最主要的困难是首次 `npm run build` 在 `ai` 包下载 `models.dev` 模型目录时长时间没有返回。我先保留错误位置，再用单独的 Node 请求和 `curl.exe -4` 分段验证：接口偶尔能返回 `200`，但大文件下载极慢并超时，说明问题在网络，不在本地 TypeScript 源码。
+本次最主要的困难是首次 `npm run build` 在 `ai` 包下载 `models.dev` 模型目录时连接超时。我先保留错误位置，再检查 DNS、IPv4/IPv6、curl 和 Node 请求，最后定位到：FlClash 已在本机 `127.0.0.1:7890` 开启系统代理，curl 和浏览器可以访问外网，但 Node.js 的 `fetch` 不会自动读取 Windows 系统代理，终端又没有设置代理环境变量，所以构建脚本走的是直连，10 秒后连接超时。
 
-解决时没有修改课程仓库的任何跟踪文件，也没有用空目录伪装模型数据。我从 npm 镜像取得同版本 `@earendil-works/pi-ai@1.5.2` 发布包，使用其中的模型数据补齐被 Git 忽略的数据目录，先通过 `npm run check:model-data` 校验，再运行文档中提供的 `npm run build:offline` 完成全部子包编译。最后通过 `Test-Path`、`node ...\dist\bundle\cli.js --version` 和 `.\pi-test.bat --version` 三种方式确认产物与源码入口的版本一致。
+解决时先验证代理端口能返回 `models.dev` 的 `200` 响应，再在当前 PowerShell 会话设置 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NODE_USE_ENV_PROXY=1`，重新执行普通 `npm run build`。这次 11 个子包完整构建成功，退出码为 `0`。排查过程中还验证了同版本官方模型数据和 `npm run build:offline` 可作为备用方案，但最终仍以普通 `npm run build` 的结果满足 S5。最后通过 `Test-Path`、`node ...\dist\bundle\cli.js --version` 和 `.\pi-test.bat --version` 三种方式确认产物与源码入口的版本一致。
 
 第二个问题是当前 npm 镜像不支持 `npm audit` 安全审计接口，而 npm 官方审计接口在当前网络下也无法及时返回。我在报告中保留了实际错误输出，没有把“审计不可用”写成“没有漏洞”。
 
 ## 八、实验小结
 
-通过本次实验，我确认了项目源码位于 `D:\xu\Pi-Homework\pi-hunnu-2026`，依赖安装在根目录的 `node_modules` 并通过 npm workspaces 链接各子包，根构建脚本按顺序调用 11 个子包的构建命令，最终产物位于 `packages\coding-agent\dist\bundle`。本地源码入口 `.\pi-test.bat` 和构建产物入口 `dist/bundle/cli.js` 都能返回版本 `1.5.2`，本地源码版 Pi 也实际完成了模型对话。
+通过本次实验，我确认了项目源码位于 `D:\xu\Pi-Homework\pi-hunnu-2026`，依赖安装在根目录的 `node_modules` 并通过 npm workspaces 链接各子包，根构建脚本按顺序调用 11 个子包的构建命令，最终产物位于 `packages\coding-agent\dist\bundle`。在配置 Node 使用本机 FlClash 代理后，普通 `npm run build` 成功完成，退出码为 `0`。本地源码入口 `.\pi-test.bat` 和构建产物入口 `dist/bundle/cli.js` 都能返回版本 `1.5.2`，本地源码版 Pi 也实际完成了模型对话。
 
-同时，本次实验记录了两个真实问题：外网模型目录下载不稳定，以及 npm 镜像审计接口不可用。它们分别影响首次联网构建和漏洞审计，但不能混同为源码编译失败。以后遇到网络受限时，应先判断失败发生在哪个子包、哪条命令和哪个网络请求，再采用文档允许的离线数据校验方式继续完成本地构建，并把实际执行过的命令如实写进报告。
+同时，本次实验记录了两个真实问题：Node `fetch` 不会自动读取 Windows 系统代理导致构建直连超时，以及 npm 镜像审计接口不可用。前者通过设置 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NODE_USE_ENV_PROXY=1` 后重新执行普通构建解决；后者保留了真实错误输出，没有把审计不可用写成“0 个漏洞”。这次排查也说明，判断网络问题时需要分别核对浏览器/curl、Node 运行时和具体子包的网络请求路径。
